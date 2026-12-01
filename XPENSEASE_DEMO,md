@@ -1,57 +1,44 @@
  ~/hackthon-dev/devboard/XPENSEASE_DEMO.md
-# 🚀 OpsMind AI — Live Integration Demo for "Xpensease"
+# OpsMind AI — Live Integration Demo for Xpensease
 
 **Target Application:** Xpensease (`com.Xpensease.xpensease` — Smart Expense & UPI Splitter App)
 
----
+## 1. How OpsMind AI Integrates with Xpensease
+- **Zero-Code Integration:** No changes required in the Android app code.
+- **Docker Monitoring:** Deploy `docker_monitor.py` on the backend server using a unique **Source Token** generated from the OpsMind dashboard.
+- **Direct API Ingestion:** External services can push failure logs directly to `POST /monitoring/events`.
 
-## 💡 How OpsMind AI Integrates with Xpensease (Explanation for Judges)
+## 2. Step 1: Start Monitoring Agent (Terminal 1)
+Run this command and keep it active during the presentation:
 
-> *"Sir, because Xpensease is a mobile app with backend services (for UPI bill splitting, cloud sync, and expense reporting), we don't need to touch your Android app code. We simply deploy our lightweight **OpsMind Monitoring Agent** on your backend server with a unique **Source Token**, or connect your backend APIs to our `/monitoring/events` webhook."*
+    export OPSMIND_MONITORING_TOKEN="YAHAN_APNA_TOKEN_PASTE_KARO"
+    python3 ~/hackthon-dev/devboard/monitoring/docker_monitor.py
 
----
+## 3. Step 2: Live Crash Simulation (Terminal 2)
 
-## 🛠️ Step 1: Start Monitoring Agent (Keep Running in Terminal 1)
+### Test A: Xpensease UPI Bill-Split Service Crash
+    docker rm -f opsmind-xpensease-upi-service 2>/dev/null
+    docker run --name opsmind-xpensease-upi-service alpine sh -c "echo 'CRITICAL ERROR: UPI Payment gateway webhook timeout while splitting group expense (tx_id: XP9921)' && exit 1"
 
-```bash
-export OPSMIND_MONITORING_TOKEN="YAHAN_APNA_TOKEN_PASTE_KARO"
-python3 ~/hackthon-dev/devboard/monitoring/docker_monitor.py
-```
+### Test B: Any Random / Unknown Application Error (AI Generalization Proof)
+    docker rm -f opsmind-random-wallet-service 2>/dev/null
+    docker run --name opsmind-random-wallet-service alpine sh -c "echo 'NullPointerException at UserWalletController.java:142 - split balance cannot be negative' && exit 1"
 
----
+### Test C: Direct API / Non-Docker Crash Ingestion
+    curl -X POST http://localhost:8081/monitoring/events \
+      -H "Content-Type: application/json" \
+      -H "Authorization: Bearer YAHAN_APNA_TOKEN_PASTE_KARO" \
+      -d '{
+        "container_name": "xpensease-cloud-sync-api",
+        "status": "exited",
+        "exit_code": 1,
+        "logs": "FATAL ERROR: PostgreSQL connection pool exhausted during group expense sync for com.Xpensease.xpensease",
+        "root_cause": "Database connection pool limit reached during peak group bill-splitting traffic.",
+        "suggested_fix": "Increase max_connections in PostgreSQL and configure PgBouncer connection pooling for the sync microservice.",
+        "severity": "critical"
+      }'
 
-## 💥 Step 2: Live Crash Simulation for Xpensease Backend (Run in Terminal 2)
-
-### Test 1: Xpensease UPI Bill-Split Service Crash (Docker Container Simulation)
-```bash
-docker rm -f opsmind-xpensease-upi-service 2>/dev/null
-docker run --name opsmind-xpensease-upi-service alpine sh -c "echo 'CRITICAL ERROR: UPI Payment gateway webhook timeout while splitting group expense (tx_id: XP9921)' && exit 1"
-```
-
-### Test 2: Xpensease Cloud Sync API Crash (Direct API / Non-Docker Simulation)
-```bash
-curl -X POST http://localhost:8081/monitoring/events \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer YAHAN_APNA_TOKEN_PASTE_KARO" \
-  -d '{
-    "container_name": "xpensease-cloud-sync-api",
-    "status": "exited",
-    "exit_code": 1,
-    "logs": "FATAL ERROR: PostgreSQL connection pool exhausted during group expense sync for com.Xpensease.xpensease",
-    "root_cause": "Database connection pool limit reached during peak group bill-splitting traffic.",
-    "suggested_fix": "Increase max_connections in PostgreSQL and configure PgBouncer connection pooling for the sync microservice.",
-    "severity": "critical"
-  }'
-```
-
----
-
-## 📊 Step 3: Show Results on Dashboard (`http://localhost:8080`)
-
-1. Open **Incidents** tab in OpsMind AI.
-2. Click on **`OpsMind Alert: Container Crash - opsmind-xpensease-upi-service`**.
-3. Show the judges:
-   - **Captured Logs** from the Xpensease service.
-   - **AI Root Cause** & **Suggested Fix** generated automatically by Ollama.
-   - **Auto-Linked Investigation Task** created for the backend developer.
-
+## 4. Step 3: Verify Results on Dashboard
+1. Open http://localhost:8080 and navigate to the **Incidents** tab.
+2. Click on the generated incident (e.g., `opsmind-xpensease-upi-service`).
+3. Review the captured logs, AI-generated **Root Cause**, **Suggested Fix**, and auto-linked **Investigation Task**.
